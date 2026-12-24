@@ -1,0 +1,149 @@
+# Asks Jagex's update server every 15 minutes whether there is a new launcher, and if so runs all tests on it, so that we know that
+# an update broke a rule before most players do. Then see docs/RULESET_RELEASE.md.
+#
+# production and production-last are always tested; staging and pre-release only when they are newer than production. The same
+# launchers are not tested again until our own code changes; only a failed test is repeated every six hours.
+#
+# In a private repository, only the check every six hours runs, because every run costs minutes there. GitHub can start a check
+# later than planned.
+#
+# The launcher must never be uploaded, as artifact or as cache.
+name: new-launcher
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"   # quick: only new launchers
+    - cron: "30 */6 * * *"   # also repeats a failed test
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/new-launcher.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: new-launcher-${{ github.ref }}
+
+# mvnw.cmd, not mvnw: without unzip, as on these runners, mvnw downloads another Maven archive than the
+# one whose checksum is in maven-wrapper.properties.
+jobs:
+  look:
+    if: github.event.schedule != '7,22,37,52 * * * *' || github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    # A server that is down for a moment is only an error in the check every six hours.
+    continue-on-error: ${{ github.event.schedule == '7,22,37,52 * * * *' }}
+    timeout-minutes: 5
+    outputs:
+      channels: ${{ steps.look.outputs.channels }}
+      key: ${{ steps.look.outputs.key }}
+      tested: ${{ steps.tested.outputs.cache-hit }}
+      failed: ${{ steps.tested.outputs.cache-matched-key }}
+    steps:
+      - name: Look which launchers there are
+        id: look
+        env:
+          VISIBILITY: ${{ github.event.repository.visibility }}
+        run: |
+          server=https://jagex.akamaized.net/direct6/launcher-win-x86_64
+          get() {
+            curl -fsS --proto '=https' --retry 3 --max-time 30 "$server/$1" || {
+              echo "::error::Jagex's update server does not answer as expected. This says nothing about our rules." >&2
+              exit 1
+            }
+          }
+          alias="$(get alias.json)"
+          ids="" channels=() production=""
+          for channel in production production-last staging pre-release; do
+            id="$(jq -er --arg c "launcher-win-x86_64.$channel" '.[$c]' <<<"$alias")"
+            [[ "$ids" != *"$id"* ]] || continue
+            meta="$(get "metafile/$id/metafile.json")"
+            version="$(jq -er .version <<<"$meta")"
+            production="${production:-$version}"
+            case "$channel" in
+              staging | pre-release)
+                newest="$(printf '%s\n' "$production" "$version" | sort -V | tail -1)"
+                [ "$newest" != "$production" ] || continue ;;
+            esac
+            ids="$ids $id"
+            channels+=("$channel")
+            echo "$channel: $version" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          engine=""
+          echo "This repository is ${VISIBILITY:-unknown}." >> "$GITHUB_STEP_SUMMARY"
+          echo "channels=$(jq -cn '$ARGS.positional' --args "${channels[@]}")" >> "$GITHUB_OUTPUT"
+          echo "key=tested-$(sha256sum <<<"$ids $GITHUB_SHA $engine" | cut -c1-40)" >> "$GITHUB_OUTPUT"
+
+      # Only a note that these were tested.
+      - name: Look whether they were tested before
+        id: tested
+        uses: actions/cache/restore@v6
+        with:
+          path: tested.txt
+          key: ${{ steps.look.outputs.key }}
+          # Also finds the note of a failed test.
+          restore-keys: ${{ steps.look.outputs.key }}
+          lookup-only: true
+
+  test:
+    needs: look
+    if: >-
+      needs.look.outputs.key != '' && (github.event_name == 'workflow_dispatch' || needs.look.outputs.tested != 'true' &&
+      (needs.look.outputs.failed == '' || github.event.schedule != '7,22,37,52 * * * *'))
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        channel: ${{ fromJSON(needs.look.outputs.channels) }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The last one is the one that builds; -Pjava11 finds the other through JAVA_HOME_11_X64.
+      - name: Set up JDK 11 and 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            11
+            21
+
+      - name: Build and test on ${{ matrix.channel }}
+        # These machines sometimes give a program hardly any processor time for half a minute.
+        env:
+          BETTERJAGEXLAUNCHER_TIME_FACTOR: 3
+        run: ./mvnw.cmd -B -ntp clean verify -Pjava11 "-Dexe=${{ matrix.channel }}"
+
+  remember:
+    needs: [look, test]
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: date > tested.txt
+      - uses: actions/cache/save@v6
+        with:
+          path: tested.txt
+          key: ${{ needs.look.outputs.key }}${{ needs.test.result == 'failure' && '-failed' || '' }}
+
+  # Optional: a message in Discord, when the secret DISCORD_WEBHOOK_URL is set.
+  alert:
+    needs: test
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$DISCORD_WEBHOOK_URL" ] || exit 0
+          jq -n --arg run "$RUN" '{content: ("The tests of the engine on the newest Jagex Launchers failed: " + $run)}' |
+            curl -fsS -H "Content-Type: application/json" -d @- "$DISCORD_WEBHOOK_URL"

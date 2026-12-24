@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "rulesetVersion": 1,
+  "comment": "The message on the launcher's own update screen. The engine adds it together with its step in the launcher's update; see UpdateStep.",
+  "rules": [
+    {
+      "id": "update-message",
+      "marker": "/*update-message*/",
+      "comment": "Shown above the progress bar, with a list at the bottom of the screen, only while an update is being installed: the same screen also says that the launcher checks for updates. The pattern starts at the code that chooses the title, because the template needs the names of the status in it. The script fills it with what UpdateScreen writes. Optional: skipped when the screen looks different.",
+      "pattern": ",([\\w$]+)\\)\\{case ([\\w$]+)\\.CHECKING:[\\s\\S]{0,1500}?,([\\w$]+)\\.jsx\\(([\\w$]+),\\{alignItems:\"center\",justifyContent:\"center\",children:\\3\\.jsx\\(\\4\\.Item,\\{columnConfig:\\{base:4\\},children:\\3\\.jsx\\(([\\w$]+),\\{style:\\{minHeight:\"24px\"\\},children:[\\w$]+\\}\\)\\}\\)\\}\\)",
+      "match": "first",
+      "op": "insert-after",
+      "optional": true,
+      "template": ",$1===$2.INSTALLING&&$3.jsx($4,{alignItems:\"center\",justifyContent:\"center\",children:$3.jsx($4.Item,{columnConfig:{base:8},children:$3.jsx($5,{align:\"center\",children:$3.jsx(\"span\",{ref:%%SCREEN%%,children:\"Your plugins are being updated too...\"})})})})/*update-message*/",
+      "tokens": {
+        "SCREEN": "spa/update-screen.js"
+      },
+      "captures": [
+        {
+          "name": "HOST",
+          "pattern": "([\\w$]+)\\.readTextFromFile\\(",
+          "group": 1,
+          "optional": true
+        }
+      ],
+      "postAssert": "/\\*update-message\\*/"
+    }
+  ]
+}

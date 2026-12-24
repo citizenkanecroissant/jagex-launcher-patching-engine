@@ -1,0 +1,97 @@
+# Makes a draft release with only a new ruleset, started by hand: for when a launcher update broke a rule and the engine
+# itself does not have to change. Raise rulesetVersion in patch-rules.json first. See docs/RULESET_RELEASE.md.
+#
+# Signs with the Actions secret BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY, made with newSigningKey.
+name: release-ruleset
+
+on:
+  workflow_dispatch:
+    inputs:
+      fingerprint:
+        description: "Only for one launcher: its channel, such as production, or the sha256 of its page; empty: for every launcher"
+
+permissions:
+  contents: read
+
+# Both kinds of release change the same manifest.
+concurrency:
+  group: release
+
+# mvnw.cmd, not mvnw: without unzip, as on these runners, mvnw downloads another Maven archive than the
+# one whose checksum is in maven-wrapper.properties.
+jobs:
+  # In another job than the signing, because these tests run code from the launcher's page.
+  test:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        channel: [production, production-last]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The last one is the one that builds; -Pjava11 finds the other through JAVA_HOME_11_X64.
+      - name: Set up JDK 11 and 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            11
+            21
+
+      - name: Build and test on ${{ matrix.channel }}
+        # These machines sometimes give a program hardly any processor time for half a minute.
+        env:
+          BETTERJAGEXLAUNCHER_TIME_FACTOR: 3
+        run: ./mvnw.cmd -B -ntp clean verify -Pjava11 "-Dexe=${{ matrix.channel }}"
+
+  release:
+    needs: test
+    # On GitHub, this environment can ask for approval and keep the key; see docs/RULESET_RELEASE.md.
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_REPO: ${{ github.repository }}
+      RULESET: src/main/resources/patch-rules.json
+      FINGERPRINT: ${{ inputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check whether a release can be made
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY: ${{ secrets.BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY }}
+        run: bash src/main/scripts/release.sh check
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build
+        run: ./mvnw.cmd -B -ntp clean verify -DskipLauncherTests
+
+      # Only these two steps get the key and a token that can write.
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY: ${{ secrets.BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY }}
+        run: |
+          bash src/main/scripts/release.sh publishRule "$RULESET" "--fingerprint=$FINGERPRINT" \
+            "--jar=$(ls target/launcher-patcher-*.jar)"

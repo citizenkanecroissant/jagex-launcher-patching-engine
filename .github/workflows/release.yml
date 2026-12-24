@@ -1,0 +1,122 @@
+# Makes a draft release of the engine and the installer, started by hand. Raise the version in pom.xml first. Nobody sees
+# the draft until you publish it. See docs/RULESET_RELEASE.md.
+#
+# First runs all tests on the current and the previous launcher.
+#
+# Signs with the Actions secret BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY, made with newSigningKey.
+name: release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Both kinds of release change the same manifest.
+concurrency:
+  group: release
+
+# mvnw.cmd, not mvnw: without unzip, as on these runners, mvnw downloads another Maven archive than the
+# one whose checksum is in maven-wrapper.properties.
+jobs:
+  # In another job than the signing, because these tests run code from the launcher's page.
+  test:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        channel: [production, production-last]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    outputs:
+      launcher: ${{ steps.launcher.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The last one is the one that builds; -Pjava11 finds the other through JAVA_HOME_11_X64.
+      - name: Set up JDK 11 and 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            11
+            21
+
+      - name: Build and test on ${{ matrix.channel }}
+        # These machines sometimes give a program hardly any processor time for half a minute.
+        env:
+          BETTERJAGEXLAUNCHER_TIME_FACTOR: 3
+        run: ./mvnw.cmd -B -ntp clean verify -Pjava11 "-Dexe=${{ matrix.channel }}"
+
+      # A test build: the release has the same installer with another id.
+      - name: Build the installer and try it on copies of the launcher
+        env:
+          BETTERJAGEXLAUNCHER_TIME_FACTOR: 3
+        run: |
+          iscc="C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$iscc" ] || choco install innosetup --no-progress -y
+          ./mvnw.cmd -B -ntp verify -DskipTests "-PbuildInstaller,testInstaller" "-Discc=$iscc" "-Dexe=${{ matrix.channel }}"
+
+      - name: Remember which launcher was tested
+        id: launcher
+        if: matrix.channel == 'production'
+        run: |
+          version="$(bash src/main/scripts/tested-launcher.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: test
+    # On GitHub, this environment can ask for approval and keep the key; see docs/RULESET_RELEASE.md.
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check whether a release can be made
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY: ${{ secrets.BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY }}
+        run: bash src/main/scripts/release.sh check
+
+      # The last one is the one that builds; -Pjava11 finds the other through JAVA_HOME_11_X64.
+      - name: Set up JDK 11 and 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            11
+            21
+
+      # The launcher's update screen shows which launcher this was tested with.
+      - name: Build
+        env:
+          LAUNCHER: ${{ needs.test.outputs.launcher }}
+        run: |
+          [[ "$LAUNCHER" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::The tests did not say which launcher they used."; exit 1; }
+          iscc="C:/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$iscc" ] || choco install innosetup --no-progress -y
+          ./mvnw.cmd -B -ntp clean verify "-Pjava11,buildInstaller" "-Discc=$iscc" -DskipLauncherTests \
+            "-DtestedLauncher.version=$LAUNCHER"
+
+      # Only these two steps get the key and a token that can write.
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY: ${{ secrets.BETTERJAGEXLAUNCHER_CHANNEL_PRIVATE_KEY }}
+          INSTALLER: target/installer/BetterJagexLauncherSetup.exe
+        run: bash src/main/scripts/release.sh publishComponent target/launcher-patcher-*.jar

@@ -1,0 +1,5 @@
+# The shell wrapper needs LF even where core.autocrlf=true (e.g. Windows CI runners).
+mvnw text eol=lf
+mvnw.cmd text eol=crlf
+src/main/scripts/*.sh text eol=lf
+src/test/resources/release/gh text eol=lf

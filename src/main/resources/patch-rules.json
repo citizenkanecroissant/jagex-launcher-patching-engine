@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "rulesetVersion": 11,
+  "comment": "The rules for a one-shot patch or install, and what the engine is tested with. They register a client in the launcher's page. They are applied from top to bottom, and the {{placeholders}} come from the client's identity and launcher-patcher.properties. A client plugin uses them too, unless it brings its own.",
+  "rules": [
+    {
+      "id": "enum-member",
+      "pattern": "([\\w$]+)\\.{{anchor}}=\"{{anchorId}}\"\\s*,",
+      "match": "first",
+      "op": "insert-after",
+      "template": "$1.{{member}}=\"{{clientId}}\",",
+      "postAssert": "{{member}}=\"{{clientId}}\""
+    },
+    {
+      "id": "config-clone",
+      "pattern": "\\[[\\w$]+\\.{{anchor}}\\]:\\{id:[\\w$]+\\.{{anchor}},",
+      "op": "clone",
+      "rename": [
+        [
+          ".{{anchor}}",
+          ".{{member}}"
+        ]
+      ],
+      "appendGuard": "thirdParty",
+      "appendIfAbsent": ",thirdParty:!0}",
+      "postAssert": "\\[[\\w$]+\\.{{member}}\\]:\\{id:[\\w$]+\\.{{member}},"
+    },
+    {
+      "id": "clients-array",
+      "pattern": "\\[(?:\"osrs_[a-z]+\",)*\"{{anchorId}}\"(?:,\"[A-Za-z0-9_$]+\")*",
+      "match": "first",
+      "op": "insert-after",
+      "template": ",\"{{clientId}}\"",
+      "postAssert": "\"{{clientId}}\"\\]"
+    },
+    {
+      "id": "name-maps",
+      "pattern": "({{siblings}})",
+      "match": "all",
+      "op": "append-to-group",
+      "template": ",{{clientId}}:\"{{label}}\"",
+      "postAssert": "{{clientId}}:\"{{label}}\""
+    },
+    {
+      "id": "sizes-clone",
+      "pattern": "\\[[\\w$]+\\.{{anchor}}\\]:\\{",
+      "op": "clone",
+      "rename": [
+        [
+          ".{{anchor}}",
+          ".{{member}}"
+        ]
+      ],
+      "valueStartsWith": "{[",
+      "valueContains": "WINDOWS",
+      "postAssert": "\\[[\\w$]+\\.{{member}}\\]:\\{\\["
+    },
+    {
+      "id": "short-code",
+      "pattern": "(\\[([\\w$]+)\\.{{anchor}}\\]:)\"([A-Z]+)\"",
+      "match": "first",
+      "op": "insert-after",
+      "template": ",[$2.{{member}}]:\"{{shortCode}}\"",
+      "postAssert": "\\[[\\w$]+\\.{{member}}\\]:\"{{shortCode}}\""
+    },
+    {
+      "id": "last-client",
+      "comment": "Without this, the launcher does not accept the client as the one that was chosen last, and starts with the official one.",
+      "feature": "remembering that this client was chosen",
+      "pattern": "\\[([\\w$]+)\\(([\\w$]+)\\.{{anchor}}\\),",
+      "op": "insert-after",
+      "template": "$1($2.{{member}}),",
+      "postAssert": "\\[[\\w$]+\\([\\w$]+\\.{{anchor}}\\),(?:[\\w$]+\\([\\w$]+\\.[\\w$]+\\),)*[\\w$]+\\([\\w$]+\\.{{member}}\\)"
+    }
+  ]
+}

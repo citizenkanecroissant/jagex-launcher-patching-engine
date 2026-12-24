@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Stands in for the GitHub CLI in ReleaseScriptTest: only what release.sh uses. The folder $RELEASES has one folder per release,
+# with its files. The file "order" lists the tags, the newest last. A release with the file ".draft" is a draft.
+set -euo pipefail
+order="$RELEASES/order"
+touch "$order"
+case "$1 $2" in
+  "release list")
+    latest=""
+    while read -r tag; do [ -e "$RELEASES/$tag/.draft" ] || latest="$tag"; done < "$order"
+    while read -r tag; do
+      if [ -e "$RELEASES/$tag/.draft" ]; then echo "$tag draft"
+      elif [ "$tag" = "$latest" ]; then echo "$tag latest"
+      else echo "$tag older"; fi
+    done < "$order" ;;
+  "release download")
+    tag="$3"
+    shift 3
+    files=()
+    while [ "$1" = --pattern ]; do files+=("$RELEASES/$tag/$2"); shift 2; done
+    [ "$1" = --dir ]
+    mkdir -p "$2"
+    cp "${files[@]}" "$2" ;;
+  "release view")
+    ls "$RELEASES/$3" ;;
+  "release create")
+    tag="$3"
+    shift 3
+    mkdir "$RELEASES/$tag"
+    while [[ "$1" != --* ]]; do cp "$1" "$RELEASES/$tag"; shift; done
+    [ "$1" = --draft ]
+    touch "$RELEASES/$tag/.draft"
+    echo "$tag" >> "$order" ;;
+  "api repos/$GH_REPO/git/matching-refs/tags/"*)
+    wanted="${2##*/}"
+    while read -r tag; do [[ "$tag" != "$wanted"* ]] || echo "refs/tags/$tag"; done < "$order" ;;
+  *)
+    echo "gh: not in this stand-in: $*" >&2
+    exit 1 ;;
+esac

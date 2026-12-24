@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "rulesetVersion": 1,
+  "comment": "Tells that a plugin waits for a fix with the launcher's own notifications. The engine adds it only when there is something to tell; see Notices.",
+  "rules": [
+    {
+      "id": "plugin-notice",
+      "marker": "/*plugin-notice*/",
+      "comment": "In the part of the page that shows the notifications. Ours has its own text, because the launcher only knows its own. It stays until the player closes it, and comes back at the next start while the plugin waits. Optional: skipped when that part looks different.",
+      "pattern": "const ([\\w$]+)=([\\w$]+)\\(([\\w$]+)\\),([\\w$]+)=([\\w$]+)\\(\\),([\\w$]+)=([\\w$]+)\\(\\);return ([^;]{0,120}?\"data-testid\":\"toast-notification-manager\"[^;]{0,500}?children:)(\\6\\(([\\w$]+)\\.text\\.localisedTextKeyReference)",
+      "match": "first",
+      "op": "replace",
+      "optional": true,
+      "template": "const $1=$2($3),$4=$5(),$6=$7();/*plugin-notice*/window.pluginNotices||(window.pluginNotices={{notices}},setTimeout(()=>window.pluginNotices.forEach((text,i)=>$4({type:\"ui/_pushToastNotification\",payload:{id:-1-i,type:\"warning\",text:{plain:text}}})),0));return $8$10.text.plain??$9",
+      "postAssert": "\"ui\"[\\s\\S]{0,60}_pushToastNotification:"
+    }
+  ]
+}

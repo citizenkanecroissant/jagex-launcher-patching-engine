@@ -1,0 +1,675 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>better.jagexlauncher</groupId>
+  <artifactId>launcher-patcher</artifactId>
+  <version>0.0.5</version>
+  <packaging>jar</packaging>
+
+  <name>Jagex Launcher Patching Engine</name>
+  <description>The client-agnostic Jagex Launcher patching engine, used by the plugin repos.</description>
+  <url>https://github.com/citizenkanecroissant/jagex-launcher-patching-engine</url>
+
+  <licenses>
+    <license>
+      <name>The Unlicense</name>
+      <url>https://unlicense.org/</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <scm>
+    <connection>scm:git:https://github.com/citizenkanecroissant/jagex-launcher-patching-engine.git</connection>
+    <developerConnection>scm:git:https://github.com/citizenkanecroissant/jagex-launcher-patching-engine.git</developerConnection>
+    <url>https://github.com/citizenkanecroissant/jagex-launcher-patching-engine</url>
+  </scm>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Fixed timestamp: makes the jar reproducible. -->
+    <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
+    <maven.compiler.release>11</maven.compiler.release>
+    <!-- closure-compiler's API needs java.lang.Record; tests only run on the build JDK. -->
+    <maven.compiler.testRelease>21</maven.compiler.testRelease>
+
+    <main.class>better.jagexlauncher.launcher.LauncherPatcher</main.class>
+    <java.executable>${java.home}/bin/java</java.executable>
+    <!-- The Java that clients bring; java11Check tests with it. GitHub's runners set this variable. -->
+    <java11.home>${env.JAVA_HOME_11_X64}</java11.home>
+    <!-- The Java that runs the engine in updateMatrix and downloadMatrix. -->
+    <engine.java>${java.executable}</engine.java>
+
+    <!-- Options of the developer tasks, given with -D; see README.md. -->
+    <exe>installed</exe>
+    <!-- The launcher for the tests: a channel of Jagex's update server (production, production-last, staging or
+         pre-release), downloaded if needed. -Dexe=<path, installed or channel> replaces it. -->
+    <testLauncher>production</testLauncher>
+    <!-- -DskipTests skips these too. -->
+    <skipLauncherTests>false</skipLauncherTests>
+    <datastoreDir>${project.build.directory}/datastore</datastoreDir>
+    <repackedExe>${project.build.directory}/JagexLauncher.repacked.exe</repackedExe>
+    <ruleset/>
+    <!-- For suggestRules: as testLauncher, or a page.js. -->
+    <oldLauncher>production-last</oldLauncher>
+    <newLauncher>production</newLauncher>
+    <clientId/>
+    <clientLabel>${clientId}</clientLabel>
+    <installDir>${env.LOCALAPPDATA}/${clientLabel}</installDir>
+    <bundle>${datastoreDir}</bundle>
+
+    <closure-compiler.version>v20260607</closure-compiler.version>
+    <junit.version>6.1.3</junit.version>
+    <rhino.version>1.7.15</rhino.version>
+
+    <!-- The Jagex Launcher that this was tested with, for the launcher's update screen. The release workflow fills it in. -->
+    <testedLauncher.version/>
+
+    <!-- Build plugins: the same versions as in jagex-launcher-multiaccount-plugin. -->
+    <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
+    <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
+    <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+    <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
+    <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
+    <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
+    <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
+    <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+    <maven-site-plugin.version>3.22.0</maven-site-plugin.version>
+    <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <!-- The engine itself has no runtime dependencies. -->
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- The parse checks (astParseCheck, closureParseCheck). -->
+    <dependency>
+      <groupId>org.mozilla</groupId>
+      <artifactId>rhino</artifactId>
+      <version>${rhino.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.google.javascript</groupId>
+      <artifactId>closure-compiler</artifactId>
+      <version>${closure-compiler.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>exec-maven-plugin</artifactId>
+          <version>${exec-maven-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-clean-plugin</artifactId>
+          <version>${maven-clean-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>${maven-compiler-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>${maven-deploy-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-enforcer-plugin</artifactId>
+          <version>${maven-enforcer-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-install-plugin</artifactId>
+          <version>${maven-install-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>${maven-jar-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>${maven-resources-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-site-plugin</artifactId>
+          <version>${maven-site-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>${maven-surefire-plugin.version}</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-build-environment</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requireMavenVersion>
+                  <version>[3.9,4)</version>
+                </requireMavenVersion>
+                <requireJavaVersion>
+                  <version>[21,)</version>
+                  <message>This build needs JDK 21 or newer. Check JAVA_HOME.</message>
+                </requireJavaVersion>
+                <banDuplicatePomDependencyVersions/>
+                <dependencyConvergence/>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive>
+            <manifest>
+              <mainClass>${main.class}</mainClass>
+            </manifest>
+            <manifestEntries>
+              <!-- SelfUpdate.currentVersion compares this with the channel's patcher.latest.version. -->
+              <Implementation-Version>${project.version}</Implementation-Version>
+              <Tested-Launcher>${testedLauncher.version}</Tested-Launcher>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+      <!-- Developer tasks, listed in README.md: mvnw compile exec:exec@<id>. Those with a phase are tests on a launcher,
+           which is only read; verify and install run them too, unless -DskipLauncherTests. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <configuration>
+          <executable>${java.executable}</executable>
+        </configuration>
+        <executions>
+          <!-- Decrypts the launcher and extracts its files. -->
+          <execution>
+            <id>dumpDatastore</id>
+            <configuration>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>${main.class}</argument>
+                <argument>dump</argument>
+                <argument>${testLauncher}</argument>
+                <argument>${datastoreDir}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Encrypts the extracted files into a new launcher. -->
+          <execution>
+            <id>repackDatastore</id>
+            <configuration>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>${main.class}</argument>
+                <argument>repack</argument>
+                <argument>${datastoreDir}</argument>
+                <argument>${testLauncher}</argument>
+                <argument>${repackedExe}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Reports the launcher's client list; read-only. -->
+          <execution>
+            <id>verifyLauncher</id>
+            <configuration>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>${main.class}</argument>
+                <argument>verify</argument>
+                <argument>${exe}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Tests a ruleset on the launcher; read-only. -->
+          <execution>
+            <id>checkRulesLauncher</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipLauncherTests}</skip>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>${main.class}</argument>
+                <argument>checkRules</argument>
+                <argument>${testLauncher}</argument>
+                <argument>--ruleset=${ruleset}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Reports what launchLauncher would do; read-only. -->
+          <execution>
+            <id>containerDryRun</id>
+            <configuration>
+              <workingDirectory>${project.build.directory}/container</workingDirectory>
+              <arguments>
+                <argument>-Dbetterjagexlauncher.client.id=${clientId}</argument>
+                <argument>-Dbetterjagexlauncher.client.label=${clientLabel}</argument>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>${main.class}</argument>
+                <argument>launch</argument>
+                <argument>${installDir}</argument>
+                <argument>--dry-run</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- CHANGES the installed launcher if a client has to be added again, then starts it. patch-state.json ends up
+               in the working directory. -->
+          <execution>
+            <id>launchLauncher</id>
+            <configuration>
+              <workingDirectory>${project.build.directory}/container</workingDirectory>
+              <arguments>
+                <argument>-Dbetterjagexlauncher.client.id=${clientId}</argument>
+                <argument>-Dbetterjagexlauncher.client.label=${clientLabel}</argument>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>${main.class}</argument>
+                <argument>launch</argument>
+                <argument>${installDir}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- The tasks below need test-compile instead of compile. -->
+          <!-- Adds, starts and removes components on a copy of the launcher. -->
+          <execution>
+            <id>containerMatrix</id>
+            <configuration>
+              <workingDirectory>${project.build.directory}/matrix</workingDirectory>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-Dbetterjagexlauncher.client.id=exampleclient</argument>
+                <argument>-Dbetterjagexlauncher.client.label=ExampleClient</argument>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.ContainerMatrix</argument>
+                <argument>${testLauncher}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Updates a copy of the launcher and checks that the plugins come back. Needs the built jar: package. -->
+          <execution>
+            <id>updateMatrix</id>
+            <configuration>
+              <!-- Not the address of the real releases. -->
+              <environmentVariables>
+                <BETTERJAGEXLAUNCHER_CHANNEL_URL>none</BETTERJAGEXLAUNCHER_CHANNEL_URL>
+              </environmentVariables>
+              <workingDirectory>${project.build.directory}/update-matrix</workingDirectory>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.UpdateMatrix</argument>
+                <argument>${testLauncher}</argument>
+                <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
+                <argument>${engine.java}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Updates copies of the launcher with new versions from a server on this PC. Needs the built jar: package. -->
+          <execution>
+            <id>downloadMatrix</id>
+            <configuration>
+              <!-- Not the address of the real releases. -->
+              <environmentVariables>
+                <BETTERJAGEXLAUNCHER_CHANNEL_URL>none</BETTERJAGEXLAUNCHER_CHANNEL_URL>
+              </environmentVariables>
+              <workingDirectory>${project.build.directory}/download-matrix</workingDirectory>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.DownloadMatrix</argument>
+                <argument>${testLauncher}</argument>
+                <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
+                <argument>${engine.java}</argument>
+                <argument>${project.basedir}/src/main/java</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- The three above at the same time. -->
+          <execution>
+            <id>launcherMatrices</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <!-- Not the address of the real releases. -->
+              <environmentVariables>
+                <BETTERJAGEXLAUNCHER_CHANNEL_URL>none</BETTERJAGEXLAUNCHER_CHANNEL_URL>
+              </environmentVariables>
+              <skip>${skipLauncherTests}</skip>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.LauncherMatrices</argument>
+                <argument>${testLauncher}</argument>
+                <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
+                <argument>${engine.java}</argument>
+                <argument>${project.basedir}/src/main/java</argument>
+                <argument>${project.build.directory}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- The tests of signatures and downloads on Java 11, from source: JUnit needs a newer Java. -->
+          <execution>
+            <id>java11Check</id>
+            <configuration>
+              <executable>${java11.home}/bin/java</executable>
+              <arguments>
+                <argument>-classpath</argument>
+                <argument>${project.build.outputDirectory}</argument>
+                <argument>src/test/java/better/jagexlauncher/launcher/ChannelChecks.java</argument>
+                <argument>11</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Tests the engine's rules on pages with other short names, as a new launcher version can have. -->
+          <execution>
+            <id>renamedPageCheck</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipLauncherTests}</skip>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-Xmx3g</argument>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.RenamedPageCheck</argument>
+                <argument>${testLauncher}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Tests suggestRules: breaks every rule in a copy of the page, and lets it find the places back. -->
+          <execution>
+            <id>suggestRulesCheck</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipLauncherTests}</skip>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-Xmx3g</argument>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.core.SuggestRulesCheck</argument>
+                <argument>${testLauncher}</argument>
+                <argument>--ruleset=${ruleset}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- For a new launcher that breaks rules; see docs/RULESET_RELEASE.md. -->
+          <execution>
+            <id>suggestRules</id>
+            <configuration>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-Xmx3g</argument>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.core.SuggestRules</argument>
+                <argument>${oldLauncher}</argument>
+                <argument>${newLauncher}</argument>
+                <argument>--ruleset=${ruleset}</argument>
+                <argument>${project.build.directory}/suggested-rules.json</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Parses a dumped page with Rhino, which does not know its modern syntax: expected to fail. -->
+          <execution>
+            <id>astParseCheck</id>
+            <configuration>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-Xmx2g</argument>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.AstParseCheck</argument>
+                <argument>${bundle}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- Parses a dumped page with Closure Compiler. -->
+          <execution>
+            <id>closureParseCheck</id>
+            <configuration>
+              <classpathScope>test</classpathScope>
+              <arguments>
+                <argument>-Xmx3g</argument>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>better.jagexlauncher.launcher.ClosureParseCheck</argument>
+                <argument>${bundle}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>given-launcher</id>
+      <activation>
+        <property>
+          <name>exe</name>
+        </property>
+      </activation>
+      <properties>
+        <testLauncher>${exe}</testLauncher>
+      </properties>
+    </profile>
+    <profile>
+      <id>skip-launcher-tests</id>
+      <activation>
+        <property>
+          <name>skipTests</name>
+        </property>
+      </activation>
+      <properties>
+        <skipLauncherTests>true</skipLauncherTests>
+      </properties>
+    </profile>
+    <!-- The installer for players: mvnw verify -PbuildInstaller [-Discc=<ISCC.exe>] -->
+    <profile>
+      <id>buildInstaller</id>
+      <properties>
+        <iscc>${env.LOCALAPPDATA}/Programs/Inno Setup 6/ISCC.exe</iscc>
+        <installer.guid>6B0B7B0E-6C0B-4E0B-9B53-5B1C3E6A7D42</installer.guid>
+        <installer.files>${project.build.directory}/installer-files</installer.files>
+        <installer.dir>${project.build.directory}/installer</installer.dir>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-clean-plugin</artifactId>
+            <executions>
+              <!-- jlink refuses a folder that exists. -->
+              <execution>
+                <id>installerFiles</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>clean</goal>
+                </goals>
+                <configuration>
+                  <excludeDefaultDirectories>true</excludeDefaultDirectories>
+                  <filesets>
+                    <fileset>
+                      <directory>${installer.files}</directory>
+                    </fileset>
+                  </filesets>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <executions>
+              <!-- Java 11, for the engine and for clients that a plugin starts: RuneLite and what is made from it use Java 11. -->
+              <execution>
+                <id>installerJava</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <configuration>
+                  <executable>${java11.home}/bin/jlink</executable>
+                  <arguments>
+                    <argument>--add-modules</argument>
+                    <argument>java.se,jdk.unsupported,jdk.crypto.ec,jdk.crypto.mscapi,jdk.zipfs,jdk.localedata,jdk.accessibility,jdk.charsets,jdk.management,jdk.naming.dns,jdk.httpserver</argument>
+                    <argument>--strip-debug</argument>
+                    <argument>--no-header-files</argument>
+                    <argument>--no-man-pages</argument>
+                    <argument>--output</argument>
+                    <argument>${installer.files}/jre</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+              <execution>
+                <id>buildInstaller</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <configuration>
+                  <executable>${iscc}</executable>
+                  <arguments>
+                    <argument>/Qp</argument>
+                    <argument>/DPayload=${installer.files}</argument>
+                    <argument>/DEngine=${project.build.directory}/${project.build.finalName}.jar</argument>
+                    <argument>/DOutDir=${installer.dir}</argument>
+                    <argument>/DVersion=${project.version}</argument>
+                    <argument>/DAppGuid=${installer.guid}</argument>
+                    <argument>src/main/innosetup/plugin-installer.iss</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- Makes a test build of the installer, with another id, and runs it on copies of the launcher:
+         mvnw verify -PbuildInstaller,testInstaller -->
+    <profile>
+      <id>testInstaller</id>
+      <properties>
+        <installer.guid>11111111-6C0B-4E0B-9B53-5B1C3E6A7D42</installer.guid>
+        <installer.dir>${project.build.directory}/test-installer</installer.dir>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>testInstaller</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <configuration>
+                  <!-- Not the address of the real releases. -->
+                  <environmentVariables>
+                    <BETTERJAGEXLAUNCHER_CHANNEL_URL>none</BETTERJAGEXLAUNCHER_CHANNEL_URL>
+                  </environmentVariables>
+                  <workingDirectory>${project.build.directory}/installer-matrix</workingDirectory>
+                  <classpathScope>test</classpathScope>
+                  <arguments>
+                    <argument>-classpath</argument>
+                    <classpath/>
+                    <argument>better.jagexlauncher.launcher.DownloadMatrix</argument>
+                    <argument>${testLauncher}</argument>
+                    <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
+                    <argument>${engine.java}</argument>
+                    <argument>${project.basedir}/src/main/java</argument>
+                    <argument>${installer.dir}/BetterJagexLauncherSetup.exe</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- Also the tests on Java 11: mvnw verify -Pjava11 [-Djava11.home=] -->
+    <profile>
+      <id>java11</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>java11Check</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>
