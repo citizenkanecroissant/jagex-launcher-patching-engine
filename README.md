@@ -4,7 +4,7 @@ Adds things to the Jagex Launcher, and takes them out again. The engine is a Jav
 [an installer](#the-installer) for players. It knows how to change a launcher but has nothing to add by itself: that comes from
 **plugins**.
 
-Multi-account, in the table below, is one of them. The engine works with any other plugin too: anyone can
+The table below has two of them. The engine works with any other plugin too: anyone can
 [write one](#writing-a-plugin), and several can be installed together. A plugin can change texts and styling, add buttons and lists
 to the launcher's window, run its own logic, or show data from a web service (REST).
 
@@ -14,6 +14,7 @@ to the launcher's window, run its own logic, or show data from a web service (RE
 |---|---|
 | **This one** | The engine. Plugins depend on it, and it has no code for any of them |
 | [`jagex-launcher-multiaccount-plugin`](https://github.com/citizenkanecroissant/jagex-launcher-multiaccount-plugin) | A plugin that adds switching between accounts |
+| [`jagex-launcher-custom-client-plugin`](https://github.com/citizenkanecroissant/jagex-launcher-custom-client-plugin) | A plugin that adds a client of your own to the launcher |
 
 - [For players](#for-players)
 - [Quick start](#quick-start)
@@ -185,7 +186,8 @@ was applied already. [`Rule`](src/main/java/better/jagexlauncher/launcher/core/R
 launcher version.
 
 For a larger example, see [multi-account](https://github.com/citizenkanecroissant/jagex-launcher-multiaccount-plugin), with its
-rules, tests and releases.
+rules, tests and releases. The [custom client plugin](https://github.com/citizenkanecroissant/jagex-launcher-custom-client-plugin) is an example of one that
+[asks questions](#a-plugin-with-questions) and has no rules of its own.
 
 ### Build and try it
 
