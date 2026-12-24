@@ -114,8 +114,8 @@ same.
 3. Look at the draft and publish it. Keep "Set as the latest release" on: clients only look at the latest one. To cancel, delete
    the draft. Never delete a published release: the manifest of the newest one refers to files of older ones.
 
-When both change, release the engine first. After raising the engine's version, also change `engine.version` in the `pom.xml` of
-multi-account. On GitHub it always uses the engine that was just built.
+When both change, release the engine first. The plugins need no change for a new engine version: on your computer they build with the
+newest engine in your local Maven repository, and on GitHub with the one that was just built.
 
 The workflow stops when:
 
