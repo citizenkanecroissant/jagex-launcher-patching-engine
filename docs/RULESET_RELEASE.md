@@ -195,9 +195,10 @@ java -jar target\launcher-patcher-<version>.jar publishRule src\main\resources\p
 
 ## 5. After publishing
 
-Open the launcher on a PC with an older version of the plugin, close it, and look in `check.log` and `update.log`;
-[Where to look](UPDATE_FLOW.md#where-to-look-when-something-is-wrong) says where they are. The download happens at most every 6
-hours: delete `last-check` in the same folder to do it at once.
+Open the launcher on a PC with an older version of the plugin. Within 10 minutes a [card](UPDATE_FLOW.md#the-card-about-our-own-update)
+says that the update is ready; delete `last-check` in the folder `components` to get it at once. Close the launcher and open it
+again: the card says how it went. If it does not come, look in `check.log` and `update.log`;
+[Where to look](UPDATE_FLOW.md#where-to-look-when-something-is-wrong) says where they are.
 
 A ruleset that does not fit is skipped, and a plugin or engine that cannot be added does not replace the one that works;
 [Adding the plugins](UPDATE_FLOW.md#adding-the-plugins) describes the order. The engine cannot see that inserted code does the

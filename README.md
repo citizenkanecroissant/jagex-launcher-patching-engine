@@ -52,6 +52,10 @@ While the launcher updates, its own screen shows what happens to your plugins, a
 
 ![The launcher's update screen: at the left it downloads, at the right everything is ready](docs/images/update-screen.png)
 
+While the launcher is open, it looks for updates of the plugins and the engine every 10 minutes. They are downloaded at once, and
+installed when you close the launcher. A card in the corner of the launcher says when
+one is ready, and at the next start whether it was installed.
+
 To remove one, run the installer again and untick it. To remove everything, uninstall "Better Jagex Launcher" in Windows' installed
 apps.
 
@@ -97,6 +101,7 @@ Whatever a plugin adds is a **component**. `ComponentManager` keeps track of the
 | `rules` | Per component, the last downloaded ruleset that worked |
 | `lock` | Held while something changes the launcher, so that an installer and an update wait for each other |
 | `update.log`, `update-screen.json`, `swap-tried` | Of the launcher's last update; see [Where to look](docs/UPDATE_FLOW.md#where-to-look-when-something-is-wrong) |
+| `update-notice.json` | What the [card about our own update](docs/UPDATE_FLOW.md#the-card-about-our-own-update) says |
 | `check.log`, `check.lock`, `last-check`, `tried` | Of the check for newer versions while the launcher is open |
 
 - **Adding** changes the launcher, then writes the component's registry entries. Another version of a component that is already
@@ -194,7 +199,7 @@ The engine is not in a public Maven repository: [build it](#quick-start) first. 
   <dependency>
     <groupId>better.jagexlauncher</groupId>
     <artifactId>launcher-patcher</artifactId>
-    <version>0.0.6</version>
+    <version>0.0.7</version>
     <scope>provided</scope>
   </dependency>
 </dependencies>
@@ -302,7 +307,7 @@ The launcher itself runs these; [`UPDATE_FLOW.md`](docs/UPDATE_FLOW.md) explains
 | `prepareUpdate <...>` | Makes the new launcher, with the components in it, beside the old one |
 | `swapUpdate <...>` | Puts that launcher in place when the old one has closed. `prepareUpdate` starts it |
 | `reapply <exe>` | Adds all installed components to a new launcher, when `prepareUpdate` was not possible |
-| `checkUpdates <exe>` | Downloads newer versions at most every 6 hours, and adds them when the launcher is closed |
+| `checkUpdates <exe>` | Runs while the launcher is open. Looks for newer versions every 10 minutes, downloads them at once, and adds them when the launcher closes |
 
 | Option | What it does |
 |---|---|

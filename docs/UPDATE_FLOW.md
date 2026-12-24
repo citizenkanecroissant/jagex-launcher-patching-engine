@@ -15,6 +15,7 @@ Grey is the launcher's own and green is ours.
 - [When a fix comes later: `checkComponents`](#when-a-fix-comes-later-checkcomponents)
 - [What the player sees](#what-the-player-sees)
   - [The versions on the update screen](#the-versions-on-the-update-screen)
+  - [The card about our own update](#the-card-about-our-own-update)
 - [Limits](#limits)
 - [Where to look when something is wrong](#where-to-look-when-something-is-wrong)
 
@@ -179,30 +180,39 @@ flowchart TD
 
 ## When a fix comes later: `checkComponents`
 
-A fix for a plugin that does not fit does not have to wait for the next launcher update. The launcher starts `checkUpdates` when it
-opens and every hour after that, and does not wait for it.
+A new plugin or engine does not have to wait for the next launcher update. The launcher starts `checkUpdates` when it opens, and
+does not wait for it. It runs in the background, without a window, until the launcher closes. It needs about 60 MB of memory and
+almost no processor time.
 
 ```mermaid
 flowchart TD
-    open(["The launcher opens, or is open for another hour"]) --> busy{"Is a check waiting already?"}
+    open(["The launcher opens, or is open for another hour"]) --> busy{"Is checkUpdates running already?"}
     busy -- Yes --> stop(["Stop"])
-    busy -- No --> due{"Was the last complete download 6 hours ago?"}
+    busy -- No --> due{"Was the last check 10 minutes ago?"}
     due -- Yes --> download["Download what is newer"]
     due -- No --> something
     download --> something{"Is there something newer that was not tried on this launcher yet?"}
-    something -- No --> stop
-    something -- Yes --> closed["Wait until the player closes the launcher"]
+    something -- Yes --> card["Show the card Update ready"]
+    something -- No --> closed
+    card --> closed{"Does the player close the launcher?"}
+    closed -- "Not in these 10 minutes" --> due
     closed -- "The launcher updates itself, or an installer runs" --> stop
-    closed --> rebuild["Do the same as applyComponents, starting from the stock launcher in backup"]
-    rebuild --> back(["The next start has the fix"])
+    closed -- "Yes, and there is nothing new" --> stop
+    closed -- "Yes, and there is something new" --> rebuild["Do the same as applyComponents, starting from the stock launcher in backup"]
+    rebuild --> back(["The next start has the fix, and shows the card Updated"])
 
     classDef launcher fill:#e4e4e4,stroke:#777,color:#111
     classDef added fill:#bfe8c5,stroke:#2f7d3b,color:#111
     class open launcher
-    class busy,stop,due,download,something,closed,rebuild,back added
+    class busy,stop,due,download,something,card,closed,rebuild,back added
 ```
 
-It waits because Windows does not allow replacing an exe that runs. A download that failed is tried again after an hour.
+- It waits because Windows does not allow replacing an exe that runs.
+- A download that failed is tried again after 10 minutes.
+- The time of the last complete check is that of the file `components\last-check`. Without that file, it checks at once.
+- When something newer is released while the first one still waits, the newest one is installed.
+- The launcher starts `checkUpdates` again every hour. That one stops at once when the first one is still there.
+- When we are not allowed to change the launcher, it checks once and stops.
 
 ## What the player sees
 
@@ -214,7 +224,8 @@ Everything is on the launcher's own screens. The engine never opens a window.
 | The files are replaced | Nothing, for a moment. In the launcher's own way: its small window |
 | The new launcher starts | Everything is there |
 | A plugin does not fit | One of the launcher's own notifications, at every start until the plugin is back. There is no message when it works again |
-| The background check | Nothing |
+| The background check finds something | A [card](#the-card-about-our-own-update) in the corner of the launcher: once when it is ready, and once at the next start after it was installed |
+| The background check finds nothing | Nothing |
 
 ### The versions on the update screen
 
@@ -253,6 +264,25 @@ The icon in front of each row is its `state` in `update-screen.json`:
   is always tried. When that is known, the text of a plugin becomes "works with" or "does not work with ... yet", just before the
   launcher closes.
 - When the page cannot read the file, the screen only says that the plugins are updated too.
+
+### The card about our own update
+
+An update of only the engine or a plugin does not use the launcher's update screen: that is only there when Jagex releases a new
+launcher. Such an update shows a card at the bottom left of the launcher, with the same rows, icons and arrows as the update screen.
+
+| Card | When | How long |
+|---|---|---|
+| **Update ready** | Something newer was downloaded, and it is installed when the launcher closes | Until the player closes the card or the launcher |
+| **Updated** | At the next start | 20 seconds, or until the player closes it. It does not come back |
+
+- On **Updated**, a red cross means that the new version was not installed and the old one still works, or that the plugin does not
+  work with this launcher yet. The text next to it says which.
+- When only a ruleset is new, there is no arrow, because the version stays the same. The row then says "a fix was downloaded", and
+  later "the fix is installed".
+- There is no card when nothing was installed. The first card disappears when the launcher's own update or an installer comes first.
+- `CheckUpdates` writes the card to `components\update-notice.json` (`UpdateNotice`). The page looks at that file every second
+  (`spa/update-screen.js`), and deletes it after it has shown **Updated**.
+- The card is part of the page that the engine makes, so an update to the first engine that has it does not show one yet.
 
 ## Limits
 

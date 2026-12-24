@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "rulesetVersion": 1,
-  "comment": "The message on the launcher's own update screen. The engine adds it together with its step in the launcher's update; see UpdateStep.",
+  "comment": "The message on the launcher's own update screen, and the card about our own updates. The engine adds them together with its step in the launcher's update; see UpdateStep.",
   "rules": [
     {
       "id": "update-message",
@@ -18,12 +18,34 @@
       "captures": [
         {
           "name": "HOST",
-          "pattern": "([\\w$]+)\\.readTextFromFile\\(",
+          "pattern": "(?<![\\w$])(?!host\\.)([\\w$]+)\\.readTextFromFile\\(",
           "group": 1,
           "optional": true
         }
       ],
       "postAssert": "/\\*update-message\\*/"
+    },
+    {
+      "id": "update-notice",
+      "marker": "/*update-notice*/",
+      "comment": "A card in the corner of the launcher, when an update of our own is ready and after it was installed. It starts right after the launcher starts itself, and shows what UpdateNotice writes. It has its own copy of the script, so that each of the two rules works without the other. HOST is not the name host in that script, also when an older engine added it. Optional: skipped when the launcher starts in another way.",
+      "pattern": "\\(async\\(\\)=>await [\\w$]+\\(\\)\\)\\(\\)(?=\\}\\);export default )",
+      "match": "last",
+      "op": "insert-after",
+      "optional": true,
+      "template": ";try{(%%SCREEN%%).notice()}catch(e){}/*update-notice*/",
+      "tokens": {
+        "SCREEN": "spa/update-screen.js"
+      },
+      "captures": [
+        {
+          "name": "HOST",
+          "pattern": "(?<![\\w$])(?!host\\.)([\\w$]+)\\.readTextFromFile\\(",
+          "group": 1,
+          "optional": true
+        }
+      ],
+      "postAssert": "/\\*update-notice\\*/"
     }
   ]
 }
