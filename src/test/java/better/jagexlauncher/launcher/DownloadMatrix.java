@@ -345,6 +345,10 @@ public final class DownloadMatrix {
             check(name, "a file is not run before it is chosen", !output(copy).contains("code of local"));
 
             check(name, "installs one", setup(copy, 0, "install", "one").equals(List.of("")) && copy.has("one-1.0.0"));
+            // The installer gets the list only once, and first removes what was unticked.
+            check(name, "removes the only one", setup(copy, 0, "uninstall", "one").equals(List.of("")) && !copy.has("one-1.0.0"));
+            List<String> after = setup(copy, 0, "install", "one");
+            check(name, "installs one after that: " + after, after.equals(List.of("")) && copy.has("one-1.0.0"));
             String problem = setup(copy, 1, "install", "two").get(0);
             check(name, "one that does not fit: " + problem, problem.contains("does not fit") && copy.has("one-1.0.0"));
             for (String id : List.of("gone", "stranger")) {
@@ -560,6 +564,9 @@ public final class DownloadMatrix {
             one.plugin("one", "1.1.0", 1, plugin(copy, one, "one", "1.1.0", true, ""));
             check(name, "run again: newest versions", setupExe(copy, app) == 0 && copy.has("one-1.1.0") && copy.has("two-1.0.0"));
             check(name, "removes one", setupExe(copy, app, "/PLUGINS=two") == 0 && !copy.has("one-1.1.0") && copy.has("two-1.0.0"));
+            check(name, "replaces the only one by another", setupExe(copy, app, "/PLUGINS=one") == 0 && copy.has("one-1.1.0")
+                && !copy.has("two-1.0.0"));
+            check(name, "and back", setupExe(copy, app, "/PLUGINS=two") == 0 && !copy.has("one-1.1.0") && copy.has("two-1.0.0"));
             offer(own, "multi", two, "");
             two.plugin("multi", "1.0.0", 1, asking(copy, two, "1.0.0", ""));
             Path file = Files.writeString(copy.dir.resolve("chosen.txt"), "chosen");
