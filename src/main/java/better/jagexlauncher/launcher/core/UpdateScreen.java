@@ -200,9 +200,13 @@ public final class UpdateScreen {
 
     /** In one move, so the page never reads half a file. Never stops the update: this is only something to look at. */
     private void write() {
+        write(file, file.resolveSibling(PART), shown);
+    }
+
+    /** @param part the file while it is being written */
+    static void write(Path file, Path part, Map<String, Object> shown) {
         try {
             Files.createDirectories(file.getParent());
-            Path part = file.resolveSibling(PART);
             Files.write(part, Json.write(shown).getBytes(StandardCharsets.UTF_8));
             for (int i = 0; ; i++) {
                 try {
@@ -223,7 +227,9 @@ public final class UpdateScreen {
         }
     }
 
+    /** Also what {@link UpdateNotice} says: this is called when the launcher was made again. */
     static void clear(Path components) {
+        UpdateNotice.clear(components);
         try {
             Files.deleteIfExists(components.resolve(PART));
             Files.deleteIfExists(components.resolve(FILE));

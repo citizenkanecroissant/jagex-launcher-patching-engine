@@ -13,7 +13,8 @@ import better.jagexlauncher.launcher.core.channel.PatchChannel;
 /**
  * Brings fixes that are released between two launcher updates. The launcher starts this when it opens and every hour after
  * that, and does not wait for it; see {@link UpdateStep}. Windows does not allow changing an exe that runs, so when there
- * is something to do this waits until the player closes the launcher. The next start then has the fix.
+ * is something to do this waits until the player closes the launcher. The next start then has the fix. {@link UpdateNotice}
+ * tells the player about it.
  */
 public final class CheckUpdates {
 
@@ -42,11 +43,19 @@ public final class CheckUpdates {
             Reapply.logTo(components, LOG, true);
             download(home, components);
             if (!new ComponentManager(home).hasSomethingNew(exe)) {
+                UpdateNotice.clearReady(components);
                 return 0;
             }
             System.out.println("check: " + LocalDateTime.now().withNano(0)
                 + "  there is something new; waiting until the launcher is closed");
-            return waitUntilClosed(home, exe) ? Reapply.run(exe) : 0;
+            UpdateNotice notice = UpdateNotice.ready(home);
+            if (!waitUntilClosed(home, exe)) {
+                UpdateNotice.clear(components);
+                return 0;
+            }
+            int result = Reapply.run(exe);
+            notice.done();
+            return result;
         } catch (Exception | LinkageError e) {
             System.out.println("check: failed (" + e + ")");
             return 1;

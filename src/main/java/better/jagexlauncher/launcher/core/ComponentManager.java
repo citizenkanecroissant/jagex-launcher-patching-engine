@@ -709,7 +709,7 @@ public final class ComponentManager {
         }
         engineJars(componentsDir).forEach(ComponentManager::deleteQuietly);
         for (String file : List.of(TRIED, CheckUpdates.LAST, CheckUpdates.LOG, CheckUpdates.LOCK,
-                SwapUpdate.TRIED, UpdateScreen.FILE, UpdateScreen.PART)) {
+                SwapUpdate.TRIED, UpdateScreen.FILE, UpdateScreen.PART, UpdateNotice.FILE, UpdateNotice.PART)) {
             deleteQuietly(componentsDir.resolve(file));
         }
         for (String folder : List.of(PENDING_DIR, "channel", "rules")) {
@@ -1259,6 +1259,24 @@ public final class ComponentManager {
         out.put("plugins", plugins);
         out.put("engine", engine);
         return out;
+    }
+
+    /** The installed components for which a better ruleset is here than the one that they use. */
+    Set<String> withOtherRules() {
+        Set<String> out = new HashSet<>();
+        for (ComponentProvider c : discover()) {
+            if (hasOtherRules(c)) {
+                out.add(c.id());
+            }
+        }
+        closeQuietly();
+        return out;
+    }
+
+    /** The version of component {@code id} that is installed now, or of the engine when that is null. */
+    String installedVersion(String id) {
+        Path jar = id == null ? engineJar() : jarsDir.resolve(id + ".jar");
+        return jar == null ? "" : engineVersion(jar);
     }
 
     /** The newest launcher that {@code jar} was tested with, or nothing when it does not say. */

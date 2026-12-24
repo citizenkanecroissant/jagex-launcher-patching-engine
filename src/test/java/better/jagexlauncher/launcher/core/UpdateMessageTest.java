@@ -34,7 +34,8 @@ class UpdateMessageTest {
             String changed = apply(page + "]})");
             assertTrue(changed.startsWith(page + String.format(MESSAGE_START, names)), changed);
             assertTrue(changed.endsWith(MESSAGE_END), changed);
-            assertTrue(changed.contains("const host=" + names[5] + ",file=\"C:\\\\it\\u0024 home\\\\components\\\\update-screen.json\";"),
+            assertTrue(changed.contains("const host=" + names[5] + ",file=\"C:\\\\it\\u0024 home\\\\components\\\\update-screen.json\""
+                + ",notice=\"C:\\\\it\\u0024 home\\\\components\\\\update-notice.json\";"),
                 changed);
             assertFalse(changed.contains("{{") || changed.contains("%%"), changed);
             assertEquals(changed, apply(changed), "a second time changes nothing");
@@ -71,8 +72,28 @@ class UpdateMessageTest {
         String changed = apply(String.format(HOST + SCREEN + ROW, "y", "Nr", "sn", "r", "ns", "Fe") + "]})");
         String start = "{ref:";
         String script = changed.substring(changed.indexOf(start) + start.length(), changed.indexOf(MESSAGE_END));
+        runInNode("/update-screen-test.js", script, folder);
+    }
+
+    /** The card about our own updates; see {@code update-notice-test.js}. */
+    @Test
+    void showsTheCard(@TempDir Path folder) throws Exception {
+        String page = String.format(HOST + SCREEN + ROW + "]})", "y", "Nr", "sn", "r", "ns", "Fe")
+            + ";function a(){}(async()=>await b())()});export default c();";
+        String changed = apply(page);
+        int start = changed.indexOf(";try{(window.updateScreen||(");
+        String end = ").notice()}catch(e){}/*update-notice*/});export default c();";
+        assertTrue(start > 0 && changed.substring(0, start).endsWith("function a(){}(async()=>await b())()")
+            && changed.endsWith(end) && changed.contains("/*update-message*/"), changed);
+        assertEquals(changed, apply(changed), "a second time changes nothing");
+        String script = changed.substring(start, changed.indexOf("/*update-notice*/"));
+        // Outside the test an error must not stop the launcher.
+        runInNode("/update-notice-test.js", script.replace("catch(e){}/*", "finally{}/*"), folder);
+    }
+
+    private void runInNode(String name, String script, Path folder) throws Exception {
         Path file = Files.writeString(folder.resolve("script.js"), script);
-        Path test = Path.of(getClass().getResource("/update-screen-test.js").toURI());
+        Path test = Path.of(getClass().getResource(name).toURI());
         Path output = folder.resolve("output.txt");
         Process node = new ProcessBuilder("node", test.toString(), file.toString()).redirectErrorStream(true)
             .redirectOutput(output.toFile()).start();

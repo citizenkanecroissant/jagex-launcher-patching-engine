@@ -102,7 +102,7 @@ public final class OtherEngine {
     static final class Snapshot {
         /** In use while this runs, or only there to read. */
         private static final List<String> NOT_OURS = List.of("lock", Reapply.LOG, CheckUpdates.LOCK, CheckUpdates.LOG,
-            SwapUpdate.TRIED, UpdateScreen.FILE, UpdateScreen.PART);
+            SwapUpdate.TRIED, UpdateScreen.FILE, UpdateScreen.PART, UpdateNotice.FILE, UpdateNotice.PART);
 
         private final Path components;
         private final Path exe;

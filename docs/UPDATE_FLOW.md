@@ -15,6 +15,7 @@ Grey is the launcher's own and green is ours.
 - [When a fix comes later: `checkComponents`](#when-a-fix-comes-later-checkcomponents)
 - [What the player sees](#what-the-player-sees)
   - [The versions on the update screen](#the-versions-on-the-update-screen)
+  - [The card about our own update](#the-card-about-our-own-update)
 - [Limits](#limits)
 - [Where to look when something is wrong](#where-to-look-when-something-is-wrong)
 
@@ -191,10 +192,10 @@ flowchart TD
     due -- No --> something
     download --> something{"Is there something newer that was not tried on this launcher yet?"}
     something -- No --> stop
-    something -- Yes --> closed["Wait until the player closes the launcher"]
+    something -- Yes --> closed["Show the card Update ready, and wait until the player closes the launcher"]
     closed -- "The launcher updates itself, or an installer runs" --> stop
     closed --> rebuild["Do the same as applyComponents, starting from the stock launcher in backup"]
-    rebuild --> back(["The next start has the fix"])
+    rebuild --> back(["The next start has the fix, and shows the card Updated"])
 
     classDef launcher fill:#e4e4e4,stroke:#777,color:#111
     classDef added fill:#bfe8c5,stroke:#2f7d3b,color:#111
@@ -214,7 +215,8 @@ Everything is on the launcher's own screens. The engine never opens a window.
 | The files are replaced | Nothing, for a moment. In the launcher's own way: its small window |
 | The new launcher starts | Everything is there |
 | A plugin does not fit | One of the launcher's own notifications, at every start until the plugin is back. There is no message when it works again |
-| The background check | Nothing |
+| The background check finds something | A [card](#the-card-about-our-own-update) in the corner of the launcher: once when it is ready, and once at the next start after it was installed |
+| The background check finds nothing | Nothing |
 
 ### The versions on the update screen
 
@@ -253,6 +255,25 @@ The icon in front of each row is its `state` in `update-screen.json`:
   is always tried. When that is known, the text of a plugin becomes "works with" or "does not work with ... yet", just before the
   launcher closes.
 - When the page cannot read the file, the screen only says that the plugins are updated too.
+
+### The card about our own update
+
+An update of only the engine or a plugin does not use the launcher's update screen: that is only there when Jagex releases a new
+launcher. Such an update shows a card at the bottom left of the launcher, with the same rows, icons and arrows as the update screen.
+
+| Card | When | How long |
+|---|---|---|
+| **Update ready** | Something newer was downloaded, and it is installed when the launcher closes | Until the player closes the card or the launcher |
+| **Updated** | At the next start | 20 seconds, or until the player closes it. It does not come back |
+
+- On **Updated**, a red cross means that the new version was not installed and the old one still works, or that the plugin does not
+  work with this launcher yet. The text next to it says which.
+- When only a ruleset is new, there is no arrow, because the version stays the same. The row then says "a fix was downloaded", and
+  later "the fix is installed".
+- There is no card when nothing was installed. The first card disappears when the launcher's own update or an installer comes first.
+- `CheckUpdates` writes the card to `components\update-notice.json` (`UpdateNotice`). The page looks at that file every second
+  (`spa/update-screen.js`), and deletes it after it has shown **Updated**.
+- The card is part of the page that the engine makes, so an update to the first engine that has it does not show one yet.
 
 ## Limits
 

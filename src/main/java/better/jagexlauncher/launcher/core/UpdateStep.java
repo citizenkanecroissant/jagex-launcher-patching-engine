@@ -170,20 +170,23 @@ final class UpdateStep {
             "") + listed.substring(step);
     }
 
-    /** Adds our part to the launcher's update screen; see {@link UpdateScreen}. */
+    /** Adds our part to the launcher's update screen, and our own message; see {@link UpdateScreen} and {@link UpdateNotice}. */
     static void addMessage(Map<String, byte[]> entries, Path home) {
         String page = Datastore.findBundle(entries);
         if (page == null) {
             return;
         }
         String js = new String(entries.get(page), StandardCharsets.UTF_8);
-        // In a rule's template a $ stands for a part of what was found.
-        String file = Json.write(home.resolve("components").resolve(UpdateScreen.FILE).toString()).replace("$", "\\u0024");
         String changed = RuleEngine.apply(js, RulesRepository.parseRules(RulesRepository.loadText(MESSAGE)),
-            Map.of("file", file), new StringBuilder());
+            Map.of("file", path(home, UpdateScreen.FILE), "notice", path(home, UpdateNotice.FILE)), new StringBuilder());
         if (!changed.equals(js)) {
             entries.put(page, changed.getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    private static String path(Path home, String file) {
+        // In a rule's template a $ stands for a part of what was found.
+        return Json.write(home.resolve("components").resolve(file).toString()).replace("$", "\\u0024");
     }
 
     private static String quote(String text) {

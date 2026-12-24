@@ -97,6 +97,7 @@ Whatever a plugin adds is a **component**. `ComponentManager` keeps track of the
 | `rules` | Per component, the last downloaded ruleset that worked |
 | `lock` | Held while something changes the launcher, so that an installer and an update wait for each other |
 | `update.log`, `update-screen.json`, `swap-tried` | Of the launcher's last update; see [Where to look](docs/UPDATE_FLOW.md#where-to-look-when-something-is-wrong) |
+| `update-notice.json` | What the [card about our own update](docs/UPDATE_FLOW.md#the-card-about-our-own-update) says |
 | `check.log`, `check.lock`, `last-check`, `tried` | Of the check for newer versions while the launcher is open |
 
 - **Adding** changes the launcher, then writes the component's registry entries. Another version of a component that is already
@@ -194,7 +195,7 @@ The engine is not in a public Maven repository: [build it](#quick-start) first. 
   <dependency>
     <groupId>better.jagexlauncher</groupId>
     <artifactId>launcher-patcher</artifactId>
-    <version>0.0.6</version>
+    <version>0.0.7</version>
     <scope>provided</scope>
   </dependency>
 </dependencies>

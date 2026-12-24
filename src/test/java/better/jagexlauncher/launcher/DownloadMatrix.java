@@ -769,6 +769,8 @@ public final class DownloadMatrix {
                 check(name, "it waits while the launcher is open", !check.isDone()
                     && Arrays.equals(before, Files.readAllBytes(copy.exe)));
                 check(name, "only one waits", copy.run(step) == 0 && !check.isDone());
+                check(name, "the player is told that there is a fix", tells(copy, "ready one:1.0.0:ok:a fix was downloaded"
+                    + " two:1.0.0:ok:a fix was downloaded engine:" + SelfUpdate.versionOf(engine) + ":ok"));
                 Files.write(selfUpdate, new byte[0]);
             }
             Thread.sleep(4000);
@@ -777,6 +779,8 @@ public final class DownloadMatrix {
             Files.delete(selfUpdate);
             check(name, "then the plugin is back", check.get() == 0 && copy.has("fix"));
             check(name, "and the message is gone", !copy.page().contains("plugin-notice"));
+            check(name, "and that the fix is installed", tells(copy, "done one:1.0.0:ok:the fix is installed"
+                + " two:1.0.0:ok:the fix is installed engine:" + SelfUpdate.versionOf(engine) + ":ok"));
 
             before = Files.readAllBytes(copy.exe);
             check(name, "after that there is nothing to do", copy.run(copy.checkStep()) == 0
@@ -789,8 +793,24 @@ public final class DownloadMatrix {
             check(name, "a new engine and plugin come the same way", copy.run(copy.checkStep()) == 0 && copy.has("fix")
                 && SelfUpdate.versionOf(copy.stored("two")).equals("2.0.0") && copy.checkStep().toString().contains("9.0.0"));
             before = Files.readAllBytes(copy.exe);
+            check(name, "the player is told what is new", tells(copy, "done one:1.0.0:ok: two:1.0.0>2.0.0:ok:"
+                + " engine:" + SelfUpdate.versionOf(engine) + ">9.0.0:ok"));
             check(name, "and then there is nothing to do", copy.run(copy.checkStep()) == 0
                 && Arrays.equals(before, Files.readAllBytes(copy.exe)));
+            check(name, "what the player did not see yet stays", notice(copy).startsWith("done "));
+
+            maker.plugin("two", "3.0.0", 1, plugin(copy, maker, "two", "3.0.0", true,
+                "public void prepare() { throw new IllegalStateException(\"broken\"); }"));
+            Files.delete(last);
+            check(name, "a new version that does not fit is not used", copy.run(copy.checkStep()) == 0
+                && SelfUpdate.versionOf(copy.stored("two")).equals("2.0.0"));
+            check(name, "and there is nothing to tell", notice(copy).isEmpty());
+            maker.plugin("one", "1.1.0", 1, plugin(copy, maker, "one", "1.1.0", true, ""));
+            Files.delete(last);
+            check(name, "the other plugin is updated", copy.run(copy.checkStep()) == 0
+                && SelfUpdate.versionOf(copy.stored("one")).equals("1.1.0"));
+            check(name, "the player is told which one was not", tells(copy, "done one:1.0.0>1.1.0:ok:"
+                + " two:2.0.0>3.0.0:failed:not installed; 2.0.0 still works engine:9.0.0:ok"));
         }
     }
 
@@ -990,6 +1010,7 @@ public final class DownloadMatrix {
                 lock.lock();
                 remove = later(() -> copy.component("remove", "one", one));
                 check(name, "it stops for something else", check.get() == 0);
+                check(name, "and does not say any more that something is ready", notice(copy).isEmpty());
             }
             check(name, "a plugin can be removed while another one waits for a fix", remove.get() == 0
                 && !copy.has("one-1.0.0") && !copy.applyStep().isEmpty());
@@ -999,7 +1020,8 @@ public final class DownloadMatrix {
             check(name, "all removed: the stock launcher, byte for byte", copy.component("remove", "two", two) == 0
                 && Arrays.equals(stock, Files.readAllBytes(copy.exe)));
             check(name, "all removed: nothing is left of the check", listing(copy.components).stream()
-                .map(f -> Path.of(f).getFileName().toString()).noneMatch(f -> f.contains("check") || f.contains("tried") || f.contains("launcher-patcher")));
+                .map(f -> Path.of(f).getFileName().toString()).noneMatch(f -> f.contains("check") || f.contains("tried") || f.contains("notice")
+                    || f.contains("launcher-patcher")));
         }
     }
 
@@ -1028,6 +1050,34 @@ public final class DownloadMatrix {
             check(name, "after a stop it can still be removed, byte for byte", copy.component("remove", "two", none) == 0
                 && Arrays.equals(stock, Files.readAllBytes(copy.exe)));
         }
+    }
+
+    /** What the page tells about our own update, as {@code ready one:1.0.0>1.0.1:ok:note engine:0.0.1:ok}; empty without it. */
+    private static String notice(LauncherCopy copy) throws IOException {
+        Path file = copy.components.resolve("update-notice.json");
+        if (!Files.exists(file)) {
+            return "";
+        }
+        Map<String, Object> notice = Json.object(Files.readString(file));
+        StringBuilder out = new StringBuilder().append(notice.get("kind"));
+        for (Object plugin : (List<?>) notice.get("plugins")) {
+            Map<?, ?> row = (Map<?, ?>) plugin;
+            out.append(' ').append(row.get("id")).append(':').append(versions(row)).append(':').append(row.get("note"));
+        }
+        return out.append(" engine:").append(versions((Map<?, ?>) notice.get("engine"))).toString();
+    }
+
+    /** Says what the page tells when that is something else. */
+    private static boolean tells(LauncherCopy copy, String expected) throws IOException {
+        String notice = notice(copy);
+        if (!notice.equals(expected)) {
+            System.out.println("notice: " + notice + "\n   not: " + expected);
+        }
+        return notice.equals(expected);
+    }
+
+    private static String versions(Map<?, ?> row) {
+        return row.get("version") + ("".equals(row.get("next")) ? "" : ">" + row.get("next")) + ":" + row.get("state");
     }
 
     /** As Windows does for an exe that runs: nothing can write to it. */
