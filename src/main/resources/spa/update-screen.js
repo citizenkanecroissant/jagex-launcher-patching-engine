@@ -6,7 +6,7 @@ const icons=new Map([
 ["ok",["OK","#4ccb7f","M2.8 8.6l3.4 3.4L13.2 4.6"]],
 ["failed",["Failed","#ff6b6b","M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"]]]);
 const read=(path,use)=>{
-try{host&&host.fileSystem.fileExists(path)&&host["readTextFromFile"](path,text=>{try{use(JSON.parse(text))}catch(e){}})}catch(e){}
+try{host&&host.fileSystem.fileExists(path)&&host.readTextFromFile(path,text=>{try{use(JSON.parse(text))}catch(e){}})}catch(e){}
 };
 const change=(from,to)=>to&&to!==from?from+" \u2192 "+to:from;
 const add=(parent,text,style)=>{const e=document.createElement("span");e.textContent=text||"";e.style.cssText=style||"";parent.append(e);return e};

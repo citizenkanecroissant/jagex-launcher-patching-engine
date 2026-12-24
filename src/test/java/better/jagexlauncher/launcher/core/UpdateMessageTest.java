@@ -91,6 +91,15 @@ class UpdateMessageTest {
         runInNode("/update-notice-test.js", script.replace("catch(e){}/*", "finally{}/*"), folder);
     }
 
+    /** The page still has the script of an older engine when only the engine is newer. */
+    @Test
+    void addsTheCardToAPageOfAnOlderEngine() {
+        String older = String.format(HOST, "", "", "", "", "", "$F") + "const host=$F;host.readTextFromFile(p,u);/*update-message*/"
+            + "(async()=>await b())()});export default c();";
+        String changed = apply(older);
+        assertTrue(changed.contains("const host=$F,file=") && changed.contains("/*update-notice*/"), changed);
+    }
+
     private void runInNode(String name, String script, Path folder) throws Exception {
         Path file = Files.writeString(folder.resolve("script.js"), script);
         Path test = Path.of(getClass().getResource(name).toURI());

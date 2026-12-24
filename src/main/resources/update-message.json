@@ -18,7 +18,7 @@
       "captures": [
         {
           "name": "HOST",
-          "pattern": "([\\w$]+)\\.readTextFromFile\\(",
+          "pattern": "(?<![\\w$])(?!host\\.)([\\w$]+)\\.readTextFromFile\\(",
           "group": 1,
           "optional": true
         }
@@ -28,7 +28,7 @@
     {
       "id": "update-notice",
       "marker": "/*update-notice*/",
-      "comment": "A card in the corner of the launcher, when an update of our own is ready and after it was installed. It starts right after the launcher starts itself, and shows what UpdateNotice writes. It has its own copy of the script, so that each of the two rules works without the other. The script does not write host.readTextFromFile, because HOST is found by that text. Optional: skipped when the launcher starts in another way.",
+      "comment": "A card in the corner of the launcher, when an update of our own is ready and after it was installed. It starts right after the launcher starts itself, and shows what UpdateNotice writes. It has its own copy of the script, so that each of the two rules works without the other. HOST is not the name host in that script, also when an older engine added it. Optional: skipped when the launcher starts in another way.",
       "pattern": "\\(async\\(\\)=>await [\\w$]+\\(\\)\\)\\(\\)(?=\\}\\);export default )",
       "match": "last",
       "op": "insert-after",
@@ -40,7 +40,7 @@
       "captures": [
         {
           "name": "HOST",
-          "pattern": "([\\w$]+)\\.readTextFromFile\\(",
+          "pattern": "(?<![\\w$])(?!host\\.)([\\w$]+)\\.readTextFromFile\\(",
           "group": 1,
           "optional": true
         }
