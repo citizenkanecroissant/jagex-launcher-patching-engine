@@ -262,6 +262,14 @@ public final class PluginSetup {
     private Path download(String id, Path folder) throws IOException {
         Updates.Source engine = Updates.engineSource(components);
         List<PluginList.Plugin> plugins = engine == null ? null : Updates.plugins(engine);
+        if (engine != null && plugins == null) {
+            // Removing the last plugin also deletes the list; see ComponentManager.cleanUp.
+            Updates.fetch(List.of(engine), List.of(), fetcher, (i, state) -> { });
+            plugins = Updates.plugins(engine);
+            if (plugins == null) {
+                throw new IllegalStateException("The list of plugins could not be downloaded.");
+            }
+        }
         PluginList.Plugin plugin = plugins == null ? null
             : plugins.stream().filter(p -> p.id.equals(id)).findFirst().orElse(null);
         Updates.Source source = plugin == null ? null : plugin.source(components);
