@@ -1,13 +1,13 @@
 # How we work
 
-This is the same for the engine and multi-account. [Writing a plugin](README.md#writing-a-plugin) describes how to make a plugin of
+This is the same for the engine, multi-account and the custom client plugin. [Writing a plugin](README.md#writing-a-plugin) describes how to make a plugin of
 your own.
 
 ## From a change to `main`
 
 `main` always works. Nobody commits to it directly.
 
-1. Make a branch from `main`, in a fork if you cannot push here. When a change needs both repositories, use **the same branch
+1. Make a branch from `main`, in a fork if you cannot push here. When a change needs the engine and a plugin, use **the same branch
    name** in them: the plugin is then built with that branch of the engine. This does not work from a fork.
 2. Test on your PC. GitHub does not build the branch yet.
 
@@ -16,10 +16,12 @@ your own.
    .\mvnw.cmd verify -Dexe=production-last
    ```
 
-   After a change in the engine, run `.\mvnw.cmd clean install` there, and then `verify` in the plugin. A pull request of the
-   engine does not build the plugin.
+   In the custom client plugin, that option is `-DtestLauncher=production-last`.
+
+   After a change in the engine, run `.\mvnw.cmd clean install` there, and then `verify` in the plugins. A pull request of the
+   engine does not build them.
 3. Push the branch and open a pull request to `main`. GitHub builds it, and again after every push to it.
-4. Merge when the build is green, **the engine first**: the `main` of the plugin is built with the `main` of the engine.
+4. Merge when the build is green, **the engine first**: the `main` of a plugin is built with the `main` of the engine.
 5. GitHub builds `main` once more. Delete the branch.
 
 ## When GitHub builds

@@ -1,7 +1,7 @@
 # Fixing a ruleset, and making releases
 
 What to do when a launcher update breaks a rule (1 to 3), and how to release a ruleset, the engine or a plugin (4 and 5). It is
-the same for the engine and multi-account; a plugin of your own can do it like multi-account does. The rules of a plugin are in the
+the same for the engine and our plugins; a plugin of your own can do it like multi-account does. The rules of a plugin are in the
 repository of that plugin.
 
 ## 1. See what is wrong
@@ -54,7 +54,8 @@ Most fixes only change the ruleset: `src/main/resources/patch-rules.json` in the
 Raise its `rulesetVersion` too.
 
 To try the engine's ruleset without building, put it in a folder and name that folder in `-Dbetterjagexlauncher.rulesDir` or in the
-environment variable `BETTERJAGEXLAUNCHER_RULES_DIR`. Multi-account has to be built.
+environment variable `BETTERJAGEXLAUNCHER_RULES_DIR`. Multi-account has to be built. The custom client
+plugin has no ruleset: it uses that of the engine.
 
 ### Writing rules that last
 
@@ -92,7 +93,7 @@ ways do not agree, or when its pattern matches more than one place and it has no
 
 Both launchers matter: a fix that only fits the new one breaks the plugin for players who have not updated yet.
 
-After a change in the engine, also test multi-account with it; see
+After a change in the engine, also test multi-account and the custom client plugin with it; see
 [From a change to `main`](../CONTRIBUTING.md#from-a-change-to-main).
 
 `checkRulesLauncher` prints the checksum of the changed page. When a change of the rules should make no difference, it stays the
@@ -151,6 +152,7 @@ It never replaces an existing key.
 |---|---|---|---|
 | Engine | `src/main/resources/launcher-patcher.properties` | `channel.url` | `channel.signingKey` |
 | Multi-account | `src/main/resources/mca.properties` | `update.url` | `update.key` |
+| Custom client plugin | `ClientComponentProvider.java` | `UPDATE_URL` | `UPDATE_KEY` |
 | A plugin of your own | Where you want | What `updateUrl()` returns | What `updateKey()` returns |
 
 The address is `https://github.com/<owner>/<repository>/releases/latest/download/manifest.json`.
