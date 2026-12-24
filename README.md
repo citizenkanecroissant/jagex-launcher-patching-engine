@@ -52,6 +52,9 @@ While the launcher updates, its own screen shows what happens to your plugins, a
 
 ![The launcher's update screen: at the left it downloads, at the right everything is ready](docs/images/update-screen.png)
 
+Updates of only the plugins or the engine are installed when you close the launcher. A card in the corner of the launcher says when
+one is ready, and at the next start whether it was installed.
+
 To remove one, run the installer again and untick it. To remove everything, uninstall "Better Jagex Launcher" in Windows' installed
 apps.
 
