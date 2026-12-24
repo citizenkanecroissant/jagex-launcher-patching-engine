@@ -102,7 +102,7 @@ same.
 
 | Workflow, under Actions on GitHub | Makes a draft release of | Tag | In |
 |---|---|---|---|
-| `release` | The engine with [the installer](../README.md#the-installer), or the plugin | `v<version>` | The engine and multi-account |
+| `release` | The engine with [the installer](../README.md#the-installer), or the plugin | `v<version>` | The engine and every plugin of `plugins.json` |
 | `release-ruleset` | Only a ruleset, when the program itself does not have to change | `rules-v<rulesetVersion>` | The engine and multi-account |
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md) describes how a change gets into `main`.

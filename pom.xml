@@ -6,7 +6,7 @@
 
   <groupId>better.jagexlauncher</groupId>
   <artifactId>launcher-patcher</artifactId>
-  <version>0.0.7</version>
+  <version>0.0.8</version>
   <packaging>jar</packaging>
 
   <name>Jagex Launcher Patching Engine</name>
