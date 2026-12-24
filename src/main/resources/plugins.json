@@ -5,6 +5,13 @@
       "name": "Multi-account",
       "description": "Switch between your Jagex accounts in the launcher",
       "url": "https://github.com/citizenkanecroissant/jagex-launcher-multiaccount-plugin/releases/latest/download/manifest.json"
+    },
+    {
+      "id": "custom-client",
+      "name": "Custom client",
+      "description": "Start a client of your own from the Jagex Launcher",
+      "addAgain": "Add another client. With the name of one that you have, it replaces that one.",
+      "url": "https://github.com/citizenkanecroissant/jagex-launcher-custom-client-plugin/releases/latest/download/manifest.json"
     }
   ]
 }

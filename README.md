@@ -199,7 +199,7 @@ The engine is not in a public Maven repository: [build it](#quick-start) first. 
   <dependency>
     <groupId>better.jagexlauncher</groupId>
     <artifactId>launcher-patcher</artifactId>
-    <version>0.0.7</version>
+    <version>0.0.8</version>
     <scope>provided</scope>
   </dependency>
 </dependencies>
