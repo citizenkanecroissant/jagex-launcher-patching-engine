@@ -52,7 +52,8 @@ While the launcher updates, its own screen shows what happens to your plugins, a
 
 ![The launcher's update screen: at the left it downloads, at the right everything is ready](docs/images/update-screen.png)
 
-Updates of only the plugins or the engine are installed when you close the launcher. A card in the corner of the launcher says when
+While the launcher is open, it looks for updates of the plugins and the engine every 10 minutes. They are downloaded at once, and
+installed when you close the launcher. A card in the corner of the launcher says when
 one is ready, and at the next start whether it was installed.
 
 To remove one, run the installer again and untick it. To remove everything, uninstall "Better Jagex Launcher" in Windows' installed
@@ -306,7 +307,7 @@ The launcher itself runs these; [`UPDATE_FLOW.md`](docs/UPDATE_FLOW.md) explains
 | `prepareUpdate <...>` | Makes the new launcher, with the components in it, beside the old one |
 | `swapUpdate <...>` | Puts that launcher in place when the old one has closed. `prepareUpdate` starts it |
 | `reapply <exe>` | Adds all installed components to a new launcher, when `prepareUpdate` was not possible |
-| `checkUpdates <exe>` | Downloads newer versions at most every 6 hours, and adds them when the launcher is closed |
+| `checkUpdates <exe>` | Runs while the launcher is open. Looks for newer versions every 10 minutes, downloads them at once, and adds them when the launcher closes |
 
 | Option | What it does |
 |---|---|

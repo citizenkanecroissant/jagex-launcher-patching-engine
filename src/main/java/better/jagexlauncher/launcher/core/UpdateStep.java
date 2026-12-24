@@ -28,8 +28,8 @@ import java.util.regex.Pattern;
  * <p>The launcher's own steps are not changed. It waits for ours, but ignores their failure, so without Java or the engine the
  * update still finishes, with a stock launcher.
  *
- * <p>{@code checkComponents} runs {@code checkUpdates} when the launcher starts and every hour after that: it is in
- * {@code state}, where the launcher looks for its own updates. The launcher does not wait for this one.
+ * <p>{@code checkComponents} runs {@code checkUpdates}, which stays for as long as the launcher is open. It is in {@code state},
+ * where the launcher looks for its own updates: when it starts, and every hour after that. The launcher does not wait for it.
  *
  * <p>The new launcher gets the steps as well, for the next update.
  */
@@ -48,6 +48,9 @@ final class UpdateStep {
      */
     private static final String RESTART = "updateRestartForComponents";
     private static final String STOP = "stopForComponents";
+    /** For a program that stays: without these, Java reserves a part of all memory of the PC, which can be 1 GB. */
+    private static final String SMALL = "-XX:+UseSerialGC -Xms8m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20"
+        + " -XX:TieredStopAtLevel=1 ";
     private static final String NAMES = "(?:" + String.join("|", NAME, FETCH, CHECK, PREPARE, CLOSE, RESTART, STOP) + ")";
     private static final Pattern OURS_IN_LIST = Pattern.compile("(?m)^[ \\t]*- " + NAMES + "\\r?\\n");
     private static final Pattern OURS = Pattern.compile("(?m)^\\." + NAMES + ":\\r?\\n(?:[ \\t]+.*(?:\\r?\\n|\\z))*");
@@ -104,7 +107,7 @@ final class UpdateStep {
         }
         changed = withPrepare == null ? changed : withPrepare;
         String withCheck = insert(changed, CHECK, "skipSelfUpdateCheck", javaw,
-            program + "checkUpdates \"{modulePath}\"", false);
+            SMALL + program + "checkUpdates \"{modulePath}\"", false);
         if (withCheck == null) {
             System.out.println("component: cannot add the check to the launcher's start; new versions of the components"
                 + " come with its next update");

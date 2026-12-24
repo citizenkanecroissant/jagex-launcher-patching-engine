@@ -1,6 +1,7 @@
 package better.jagexlauncher.launcher.core;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -137,12 +138,14 @@ final class UpdateNotice {
     private void write(String kind, String title, String text) {
         Map<String, Object> shown = new LinkedHashMap<>();
         shown.put("kind", kind);
-        shown.put("id", Instant.now().toString());
         shown.put("title", title);
         shown.put("text", text);
         shown.put("launcherState", UpdateScreen.OK);
         shown.put("plugins", plugins);
         shown.put("engine", engine);
+        // The same news has the same id, so that it does not come back after the player closed it.
+        shown.put("id", kind.equals(READY) ? Bytes.sha256Hex(Json.write(shown).getBytes(StandardCharsets.UTF_8))
+            : Instant.now().toString());
         UpdateScreen.write(components.resolve(FILE), components.resolve(PART), shown);
     }
 

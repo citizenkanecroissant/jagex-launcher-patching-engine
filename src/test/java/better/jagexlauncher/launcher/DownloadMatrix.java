@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
@@ -113,6 +114,7 @@ public final class DownloadMatrix {
         situations.put("new engine that is worse", DownloadMatrix::engineThatIsWorse);
         situations.put("at the same time", DownloadMatrix::atTheSameTime);
         situations.put("fix after the update", DownloadMatrix::fixAfterTheUpdate);
+        situations.put("release while the launcher is open", DownloadMatrix::releaseWhileOpen);
         situations.put("check gives way", DownloadMatrix::checkGivesWay);
         situations.put("commands of the installer", DownloadMatrix::installerCommands);
         situations.put("plugin with questions", DownloadMatrix::questions);
@@ -756,10 +758,10 @@ public final class DownloadMatrix {
             check(name, "without a fix it stops at once", copy.run(copy.checkStep()) == 0 && Files.exists(last)
                 && Arrays.equals(before, Files.readAllBytes(copy.exe)));
             maker.ruleset(2, "\"any\":true", null, LauncherCopy.ruleset(2, "fix", true));
-            check(name, "it does not look again within 6 hours", copy.run(copy.checkStep()) == 0
+            check(name, "it does not look again within 10 minutes", copy.run(copy.checkStep()) == 0
                 && Arrays.equals(before, Files.readAllBytes(copy.exe)));
 
-            Files.setLastModifiedTime(last, FileTime.fromMillis(System.currentTimeMillis() - 7 * 3_600_000L));
+            Files.setLastModifiedTime(last, longAgo());
             CompletableFuture<Integer> check;
             Path selfUpdate = Files.createDirectories(copy.dir.resolve("temp/" + "0a".repeat(20))).resolve("self-update.json");
             List<String> step = copy.checkStep();
@@ -812,6 +814,75 @@ public final class DownloadMatrix {
             check(name, "the player is told which one was not", tells(copy, "done one:1.0.0>1.1.0:ok:"
                 + " two:2.0.0>3.0.0:failed:not installed; 2.0.0 still works engine:9.0.0:ok"));
         }
+    }
+
+    /** The launcher is open all the time, and two versions of a plugin are released after each other. */
+    private static void releaseWhileOpen(String name) throws Exception {
+        try (Server own = new Server(); Server maker = new Server()) {
+            LauncherCopy copy = copy(name, own);
+            copy.component("add", "one", plugin(copy, maker, "one", "1.0.0", true, ""));
+            byte[] before = Files.readAllBytes(copy.exe);
+            Path last = copy.components.resolve("last-check");
+            List<String> step = copy.checkStep();
+            CompletableFuture<Integer> check;
+            try (FileChannel open = openLauncher(copy)) {
+                check = later(() -> copy.run(step));
+                check(name, "it looks when the launcher opens", waitFor(() -> Files.exists(last)));
+                Thread.sleep(3000);
+                check(name, "it stays, and tells nothing", !check.isDone() && notice(copy).isEmpty());
+                for (String version : List.of("1.1.0", "1.2.0")) {
+                    maker.plugin("one", version, 1, plugin(copy, maker, "one", version, true, ""));
+                    Files.setLastModifiedTime(last, longAgo());
+                    String expected = "ready one:1.0.0>" + version + ":ok: engine:" + SelfUpdate.versionOf(engine) + ":ok";
+                    check(name, "10 minutes later there is a card for " + version, waitFor(() -> notice(copy).equals(expected)));
+                }
+                String card = Files.readString(copy.components.resolve("update-notice.json"));
+                Files.setLastModifiedTime(last, longAgo());
+                check(name, "it looks again", waitFor(() -> Files.getLastModifiedTime(last).compareTo(longAgo()) > 0));
+                Thread.sleep(3000);
+                check(name, "the same news does not come back after the player closed it",
+                    card.equals(Files.readString(copy.components.resolve("update-notice.json"))));
+                check(name, "the launcher that is open does not change", !check.isDone()
+                    && Arrays.equals(before, Files.readAllBytes(copy.exe)));
+            }
+            check(name, "when it closes, the newest version is added", check.get() == 0 && copy.has("one-1.2.0")
+                && notice(copy).startsWith("done one:1.0.0>1.2.0:ok"));
+
+            before = Files.readAllBytes(copy.exe);
+            try (FileChannel open = openLauncher(copy)) {
+                check = later(() -> copy.run(copy.checkStep()));
+                Thread.sleep(3000);
+                check(name, "it stays without news too", !check.isDone());
+            }
+            check(name, "and stops when the launcher closes", check.get(10L * FACTOR, TimeUnit.SECONDS) == 0
+                && Arrays.equals(before, Files.readAllBytes(copy.exe)));
+            check(name, "it does not stay when it may not change the launcher", copy.exe.toFile().setReadOnly()
+                && later(() -> copy.run(copy.checkStep())).get(10L * FACTOR, TimeUnit.SECONDS) == 0);
+            copy.exe.toFile().setWritable(true);
+        }
+    }
+
+    /** As the time of a check: the next one is due. */
+    private static FileTime longAgo() {
+        return FileTime.fromMillis(System.currentTimeMillis() - 11 * 60_000L);
+    }
+
+    private interface Condition {
+        boolean holds() throws Exception;
+    }
+
+    private static boolean waitFor(Condition condition) throws Exception {
+        for (int i = 0; i < 100 * FACTOR; i++) {
+            try {
+                if (condition.holds()) {
+                    return true;
+                }
+            } catch (IOException | RuntimeException e) {
+                // Being written at this moment.
+            }
+            Thread.sleep(200);
+        }
+        return false;
     }
 
     /** The new launcher is made while the old one is open, and put in place when that has closed. */
